@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Empathy Engine — Emotion-Aware Text to Speech</title>
+  <meta name="description" content="Type any text and hear it spoken with emotion. The Empathy Engine detects emotion and modulates voice prosody in real-time." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- Animated background orbs -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <main class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="24" cy="24" r="22" stroke="url(#grad)" stroke-width="3" fill="none"/>
+            <path d="M16 28C16 28 19 32 24 32C29 32 32 28 32 28" stroke="url(#grad)" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="18" cy="20" r="2" fill="url(#grad)"/>
+            <circle cx="30" cy="20" r="2" fill="url(#grad)"/>
+            <defs>
+              <linearGradient id="grad" x1="0" y1="0" x2="48" y2="48">
+                <stop offset="0%" stop-color="#a78bfa"/>
+                <stop offset="100%" stop-color="#ec4899"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>The Empathy Engine</h1>
+          <p class="subtitle">Emotion-aware text-to-speech</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- Input Card -->
+    <section class="card input-card">
+      <label for="text-input" class="input-label">What should I say?</label>
+      <textarea
+        id="text-input"
+        class="text-input"
+        placeholder="Type something emotional… e.g. &quot;I can't believe we finally won!&quot;"
+        maxlength="5000"
+        rows="4"
+      ></textarea>
+      <div class="input-footer">
+        <span class="char-count"><span id="char-count">0</span> / 5000</span>
+        <button id="speak-btn" class="speak-btn" type="button">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <span class="btn-text">Speak</span>
+          <div class="btn-loader" hidden>
+            <div class="loader-dot"></div>
+            <div class="loader-dot"></div>
+            <div class="loader-dot"></div>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- Results (hidden until first request) -->
+    <section id="results" class="results" hidden>
+      <!-- Emotion Card -->
+      <div class="card emotion-card">
+        <h2 class="card-title">Detected Emotion</h2>
+        <div class="emotion-hero">
+          <span id="emotion-emoji" class="emotion-emoji">😐</span>
+          <div>
+            <span id="emotion-name" class="emotion-name">neutral</span>
+            <span id="emotion-confidence" class="emotion-confidence">0%</span>
+          </div>
+        </div>
+        <div id="emotion-bars" class="emotion-bars"></div>
+      </div>
+
+      <!-- Prosody Card -->
+      <div class="card prosody-card">
+        <h2 class="card-title">Voice Modulation</h2>
+        <div class="prosody-grid">
+          <div class="prosody-item">
+            <div class="prosody-icon">🗣️</div>
+            <div class="prosody-label">Rate</div>
+            <div id="prosody-rate" class="prosody-value">170 WPM</div>
+          </div>
+          <div class="prosody-item">
+            <div class="prosody-icon">🎵</div>
+            <div class="prosody-label">Pitch</div>
+            <div id="prosody-pitch" class="prosody-value">+0.00 st</div>
+          </div>
+          <div class="prosody-item">
+            <div class="prosody-icon">🔊</div>
+            <div class="prosody-label">Volume</div>
+            <div id="prosody-volume" class="prosody-value">+0.00 dB</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audio Player Card -->
+      <div class="card player-card">
+        <h2 class="card-title">Audio Output</h2>
+        <audio id="audio-player" controls class="audio-player"></audio>
+        <a id="download-link" class="download-btn" download="empathy_output.wav">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="download-icon">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          Download Audio
+        </a>
+      </div>
+    </section>
+
+    <!-- Error toast -->
+    <div id="error-toast" class="error-toast" hidden>
+      <span id="error-message"></span>
+    </div>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
