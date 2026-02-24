@@ -1,4 +1,41 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environment
 .venv/
+venv/
+env/
+
+# Environment variables
 .env
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Audio temp files
+/tmp/
+*.wav
+*.mp3
+*.aiff
+
+# Hugging Face model cache (large)
+models/
+*.bin
+*.safetensors
+
+# Logs
+*.log
