@@ -2,6 +2,11 @@ from __future__ import annotations
 
 import contextlib
 import math
+import os
+import platform
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 from app.models.prosody import ProsodyModel
@@ -19,6 +24,59 @@ class Pyttsx3Backend(TTSBackend):
         voice_settings: VoiceSettings,
         output_path: Path,
     ) -> Path:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+
+        if platform.system() == "Darwin":
+            return self._synthesize_macos(text, prosody, voice_settings, output_path)
+        return self._synthesize_pyttsx3(text, prosody, voice_settings, output_path)
+
+    def _synthesize_macos(
+        self,
+        text: str,
+        prosody: ProsodyModel,
+        voice_settings: VoiceSettings,
+        output_path: Path,
+    ) -> Path:
+        """Use macOS `say` command for reliable TTS (avoids pyttsx3 threading issues)."""
+        # Build the say command
+        cmd = ["say"]
+
+        # Apply speaking rate (say uses words per minute)
+        cmd.extend(["-r", str(prosody.rate_wpm)])
+
+        # Voice selection
+        if voice_settings.voice_id:
+            cmd.extend(["-v", voice_settings.voice_id])
+
+        # Output to AIFF file first, then convert to WAV
+        aiff_fd, aiff_path = tempfile.mkstemp(suffix=".aiff")
+        os.close(aiff_fd)
+
+        cmd.extend(["-o", aiff_path, "--", text])
+
+        try:
+            subprocess.run(cmd, capture_output=True, check=True, timeout=30)
+
+            # Convert AIFF -> WAV using ffmpeg
+            subprocess.run(
+                ["ffmpeg", "-y", "-i", aiff_path, "-acodec", "pcm_s16le",
+                 "-ar", "22050", str(output_path)],
+                capture_output=True, check=True, timeout=15,
+            )
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                Path(aiff_path).unlink()
+
+        return output_path
+
+    def _synthesize_pyttsx3(
+        self,
+        text: str,
+        prosody: ProsodyModel,
+        voice_settings: VoiceSettings,
+        output_path: Path,
+    ) -> Path:
+        """Fallback: use pyttsx3 on non-macOS platforms."""
         try:
             import pyttsx3
         except ImportError as exc:
@@ -27,29 +85,12 @@ class Pyttsx3Backend(TTSBackend):
 
         engine = pyttsx3.init()
 
-        def on_started_word(name: str, location: int, length: int) -> None:
-            _ = (name, location, length)
-
-        def on_finished_word(name: str, completed: bool) -> None:
-            _ = (name, completed)
-
-        def on_finished_utterance(name: str, completed: bool) -> None:
-            _ = (name, completed)
-
-        engine.connect("started-word", on_started_word)
-        try:
-            engine.connect("finished-word", on_finished_word)
-        except Exception:
-            # Some drivers expose only finished-utterance; keep a callback either way.
-            engine.connect("finished-utterance", on_finished_utterance)
-
         if voice_settings.voice_id:
             engine.setProperty("voice", voice_settings.voice_id)
 
         engine.setProperty("rate", prosody.rate_wpm)
         engine.setProperty("volume", self._db_to_volume_scalar(prosody.volume_db))
 
-        # pyttsx3 pitch support is engine/driver dependent; apply opportunistically.
         try:
             base_pitch = engine.getProperty("pitch")
             if isinstance(base_pitch, (int, float)):
@@ -58,46 +99,11 @@ class Pyttsx3Backend(TTSBackend):
         except Exception:
             pass
 
-        output_path.parent.mkdir(parents=True, exist_ok=True)
         engine.save_to_file(text, str(output_path))
         engine.runAndWait()
         engine.stop()
 
-        # macOS pyttsx3 (nsss driver) outputs AIFF regardless of extension.
-        # Browsers can't play AIFF, so convert to real WAV if needed.
-        self._ensure_wav(output_path)
-
         return output_path
-
-    @staticmethod
-    def _ensure_wav(path: Path) -> None:
-        """If the file is actually AIFF/AIFC (macOS), convert to WAV via ffmpeg."""
-        import os
-        import shutil
-        import subprocess
-        import tempfile
-
-        try:
-            with open(path, "rb") as f:
-                header = f.read(4)
-            if header != b"FORM":
-                return  # Already WAV or other format
-
-            # Convert AIFF -> WAV using ffmpeg
-            tmp_fd, tmp_path = tempfile.mkstemp(suffix=".wav")
-            os.close(tmp_fd)  # Close fd so ffmpeg can write to the path
-            try:
-                subprocess.run(
-                    ["ffmpeg", "-y", "-i", str(path), "-acodec", "pcm_s16le",
-                     "-ar", "22050", tmp_path],
-                    capture_output=True, check=True, timeout=15,
-                )
-                shutil.move(tmp_path, str(path))
-            except Exception:
-                with contextlib.suppress(FileNotFoundError):
-                    Path(tmp_path).unlink()
-        except Exception:
-            pass
 
     @staticmethod
     def _db_to_volume_scalar(volume_db: float) -> float:

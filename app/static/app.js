@@ -97,8 +97,11 @@ async function handleSpeak() {
         // Show results
         resultsSection.hidden = false;
 
-        // Auto-play
-        audioPlayer.play().catch(() => { });
+        // Auto-play once audio is ready
+        audioPlayer.addEventListener('canplay', function onCanPlay() {
+            audioPlayer.removeEventListener('canplay', onCanPlay);
+            audioPlayer.play().catch(() => { });
+        });
 
     } catch (err) {
         showError(err.message);
