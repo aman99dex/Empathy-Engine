@@ -1,147 +1,256 @@
-# The Empathy Engine
+# 🎭 The Empathy Engine
 
-The Empathy Engine is a FastAPI service that detects emotion in input text and modulates TTS prosody (rate, pitch, volume) before generating expressive audio.
+> **Emotion-aware text-to-speech** — Type anything, and it speaks back with the right emotion.
 
-## Features
+The Empathy Engine analyzes the emotion in your text (joy, anger, sadness, fear, surprise, disgust, or neutral) and adjusts the speaking voice's **rate**, **pitch**, and **volume** to match — all **100% offline**, no API keys required.
 
-- Emotion analysis via `transformers.pipeline` and `j-hartmann/emotion-english-distilroberta-base`
-- Full probability dictionary output for all supported emotions
-- VAD-inspired prosody mapping with confidence-based intensity scaling
-- Pluggable TTS backend factory:
-  - ElevenLabs (`eleven_v3` + Audio Tags)
-  - Google Cloud TTS (SSML `<speak><prosody>`)
-  - `pyttsx3` offline fallback (event hooks)
-- Audio output in `.mp3` or `.wav`
-- Background cleanup of generated files after response delivery
+<div align="center">
 
-## Project Structure
+![Landing Page](docs/screenshot_landing.png)
 
-```text
-app/
-  core/
-    config.py
-  main.py
-  models/
-    prosody.py
-    schemas.py
-  services/
-    audio_utils.py
-    emotion_analyzer.py
-    prosody_mapper.py
-    tts_factory.py
-    tts_service.py
-    backends/
-      base.py
-      elevenlabs_backend.py
-      google_tts_backend.py
-      pyttsx3_backend.py
-```
+</div>
 
-## Setup
+---
 
-### 1) Prerequisites
+## ✨ Features
 
-- Python 3.10+
-- `ffmpeg` installed and available on `PATH` (required by `pydub` for format conversion)
+| Feature | Description |
+|---|---|
+| 🧠 **Emotion Detection** | Uses `j-hartmann/emotion-english-distilroberta-base` transformer model to classify text into 7 emotions |
+| 🎙️ **Emotion-Aware TTS** | Automatically adjusts speaking rate, pitch, and volume based on detected emotion |
+| 📊 **Real-time Visualization** | Waveform display, emotion confidence bars, and prosody ring indicators |
+| 🔌 **Pluggable Backends** | Supports `pyttsx3` (offline), ElevenLabs, and Google Cloud TTS |
+| 💻 **Beautiful Web UI** | Dark-mode glassmorphism interface with preset emotion buttons |
+| 🔒 **Fully Offline** | After initial model download, everything runs locally — no API keys needed |
 
-### 2) Install dependencies
+---
+
+## 📸 Screenshots
+
+### Detecting Joy
+*"I just got promoted and I'm over the moon with happiness!"*
+
+![Joy Detection](docs/screenshot_happy.png)
+
+### Detecting Anger
+*"I can't believe they lied to me. I'm absolutely furious right now."*
+
+![Anger Detection](docs/screenshot_angry.png)
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+- **Python 3.10+**
+- **ffmpeg** (for audio conversion)
+
+### 1. Clone & Install
 
 ```bash
+git clone <your-repo-url>
+cd empathy-engine
+
+# Create virtual environment
 python -m venv .venv
 source .venv/bin/activate
+
+# Install dependencies
 pip install -r requirements.txt
 ```
 
-### 3) Configure environment
+### 2. Install ffmpeg (if not already installed)
 
-Create a `.env` file (or export vars directly):
+```bash
+# macOS
+brew install ffmpeg
+
+# Ubuntu/Debian
+sudo apt install ffmpeg
+
+# Windows
+# Download from https://ffmpeg.org/download.html
+```
+
+### 3. Set up environment
 
 ```bash
 cp .env.example .env
 ```
 
-Environment variables:
+For **offline mode**, you only need these two lines in `.env`:
 
-- `EMOTION_MODEL_NAME`: Hugging Face emotion model (default: `j-hartmann/emotion-english-distilroberta-base`)
-- `AUDIO_TEMP_DIR`: Temporary output directory (default: `/tmp/empathy_engine_audio`)
-- `ELEVENLABS_API_KEY`: Required for ElevenLabs backend
-- `ELEVENLABS_DEFAULT_VOICE_ID`: Optional default ElevenLabs voice
-- `ELEVENLABS_MODEL_ID`: ElevenLabs model id (default: `eleven_v3`)
-- `GOOGLE_APPLICATION_CREDENTIALS`: Path to Google Cloud service-account JSON
+```env
+EMOTION_MODEL_NAME=j-hartmann/emotion-english-distilroberta-base
+AUDIO_TEMP_DIR=/tmp/empathy_engine_audio
+```
 
-### 4) Run the service
+> **Note:** The emotion model (~300MB) downloads automatically on first run and is cached at `~/.cache/huggingface/`. After that, it works fully offline.
+
+### 4. Run the server
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Open docs: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+### 5. Open the UI
 
-## API
+Go to **[http://localhost:8000](http://localhost:8000)** in your browser.
 
-### POST `/process`
+That's it! Type any text, click **Speak**, and listen to the emotion-aware voice output.
 
-Request body:
+---
 
+## 🎯 How It Works
+
+```
+Text Input → Emotion Analysis → Prosody Mapping → TTS Generation → Audio Output
+```
+
+1. **Emotion Analysis**: The `distilroberta` model classifies text into one of 7 emotions with confidence scores
+2. **Prosody Mapping**: Based on the emotion and confidence level, the engine computes:
+   - **Speaking rate** (WPM) — faster for joy/anger, slower for sadness
+   - **Pitch shift** (semitones) — higher for joy/surprise, lower for sadness/anger
+   - **Volume** (dB) — louder for anger/joy, softer for sadness/fear
+3. **TTS Generation**: The computed prosody is applied to the speech engine
+4. **Audio Output**: Playable WAV audio delivered to the browser
+
+### Emotion → Voice Behavior
+
+| Emotion | Rate | Pitch | Volume |
+|---|---|---|---|
+| 😊 Joy | ↑ Faster | ↑ Higher | ↑ Louder |
+| 😠 Anger | ↑↑ Fastest | ↑ Higher | ↑↑ Loudest |
+| 😢 Sadness | ↓ Slower | ↓ Lower | ↓ Softer |
+| 😨 Fear | ↑ Faster | ↓ Lower | ↓ Softer |
+| 😲 Surprise | ↑ Faster | ↑↑ Highest | ↑ Louder |
+| 🤢 Disgust | ↓ Slower | ↓ Lower | Normal |
+| 😐 Neutral | Normal | Normal | Normal |
+
+---
+
+## 🔧 API Reference
+
+### `POST /process`
+Generate emotion-aware speech from text.
+
+**Request:**
 ```json
 {
-  "text": "I can’t believe we finally won this challenge!",
+  "text": "I am so happy today!",
   "voice_settings": {
-    "backend": "elevenlabs",
-    "output_format": "mp3",
-    "voice_id": "EXAVITQu4vr4xnSDxMaL",
-    "base_rate_wpm": 170,
-    "base_pitch_semitones": 0,
-    "base_volume_db": 0,
-    "enable_audio_tags": true
+    "backend": "pyttsx3",
+    "output_format": "wav"
   }
 }
 ```
 
-Response:
+**Response:** Audio file (WAV) with emotion metadata in headers:
+- `X-Dominant-Emotion` — Detected emotion
+- `X-Emotion-Confidence` — Confidence (0–1)
+- `X-Rate-WPM` — Speaking rate
+- `X-Pitch-ST` — Pitch shift in semitones
+- `X-Volume-DB` — Volume in dB
 
-- Binary audio file (`audio/mpeg` or `audio/wav`)
-- Metadata headers:
-  - `X-Dominant-Emotion`
-  - `X-Emotion-Confidence`
-  - `X-Rate-WPM`
-  - `X-Pitch-ST`
-  - `X-Volume-DB`
+### `POST /analyze`
+Get emotion scores without audio generation.
 
-## Prosody Mapping Design
+**Request:**
+```json
+{
+  "text": "I am so happy today!"
+}
+```
 
-1. Emotion probabilities are computed from the transformer model and normalized.
-2. Dominant emotion is selected via `argmax(probability)`.
-3. Confidence `c` (0-1) scales modulation intensity.
-4. Rule deltas are applied to the caller’s base voice settings.
+**Response:**
+```json
+{
+  "dominant_emotion": "joy",
+  "confidence": 0.961,
+  "scores": {
+    "joy": 0.961,
+    "surprise": 0.028,
+    "sadness": 0.006,
+    "neutral": 0.003,
+    "anger": 0.002,
+    "fear": 0.000,
+    "disgust": 0.000
+  }
+}
+```
 
-Rule table (requested):
+### `GET /health`
+Health check endpoint.
 
-- Joy: `+15% rate`, `+2st pitch`, `+2dB volume`
-- Anger: `+25% rate`, `+3st pitch`, `+5dB volume`
-- Sadness: `-20% rate`, `-2st pitch`, `-3dB volume`
-- Neutral: default/no change
+---
 
-Applied formulas:
+## 📁 Project Structure
 
-- `rate_delta = rule.rate_percent * c`
-- `pitch_delta = rule.pitch_semitones * c`
-- `volume_delta = rule.volume_db * c`
-- `final_rate_wpm = base_rate_wpm * (1 + rate_delta / 100)`
-- `final_pitch = base_pitch + pitch_delta`
-- `final_volume = base_volume + volume_delta`
+```
+empathy-engine/
+├── app/
+│   ├── main.py                 # FastAPI app, routes, lifespan
+│   ├── core/
+│   │   └── config.py           # Settings & environment config
+│   ├── models/
+│   │   ├── schemas.py          # Pydantic request/response models
+│   │   └── prosody.py          # Prosody data model
+│   ├── services/
+│   │   ├── emotion_analyzer.py # Transformer-based emotion detection
+│   │   ├── prosody_mapper.py   # Emotion → prosody parameter mapping
+│   │   ├── tts_service.py      # Orchestrates TTS pipeline
+│   │   ├── tts_factory.py      # Backend selector
+│   │   ├── audio_utils.py      # Audio format conversion
+│   │   └── backends/
+│   │       ├── base.py         # Abstract TTS backend
+│   │       ├── pyttsx3_backend.py   # Offline TTS (macOS say + ffmpeg)
+│   │       ├── elevenlabs_backend.py
+│   │       └── google_backend.py
+│   └── static/
+│       ├── index.html          # Web UI
+│       ├── style.css           # Styles
+│       └── app.js              # Frontend logic
+├── docs/                       # Screenshots
+├── requirements.txt
+├── .env.example
+└── README.md
+```
 
-## Backend Notes
+---
 
-- ElevenLabs
-  - Uses `text_to_speech.convert` with `eleven_v3`
-  - Prepends emotion tag (for example `[excited]`, `[frustrated]`) when enabled
-- Google Cloud TTS
-  - Generates SSML via `<speak><prosody rate=... pitch=... volume=...>`
-- pyttsx3
-  - Offline fallback writing WAV files
-  - Registers `started-word` and completion callbacks for future sync instrumentation
+## 🔌 TTS Backends
 
-## Audio Conversion
+### pyttsx3 (Default — Offline)
+Works out of the box on macOS, Windows, and Linux. On macOS, uses the native `say` command for reliable output.
 
-Backends may emit native formats (`mp3` or `wav`). When requested output differs, `pydub` performs conversion using `ffmpeg`.
+### ElevenLabs (Cloud)
+High-quality neural TTS. Requires `ELEVENLABS_API_KEY` in `.env`.
+
+### Google Cloud TTS (Cloud)
+Google's WaveNet voices with SSML prosody support. Requires `GOOGLE_APPLICATION_CREDENTIALS` in `.env`.
+
+---
+
+## 📦 Requirements
+
+```
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+transformers>=4.44.0
+torch>=2.3.0
+pyttsx3>=2.90
+pydub>=0.25.1
+python-dotenv>=1.0.1
+```
+
+Optional (for cloud backends):
+```
+elevenlabs>=1.6.0
+google-cloud-texttospeech>=2.17.2
+```
+
+---
+
+## 📄 License
+
+This project is provided as-is for educational and research purposes.
