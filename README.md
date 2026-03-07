@@ -1,5 +1,6 @@
 # 🎭 The Empathy Engine
 
+
 > **Emotion-aware text-to-speech** — Type anything, and it speaks back with the right emotion.
 
 The Empathy Engine analyzes the emotion in your text (joy, anger, sadness, fear, surprise, disgust, or neutral) and adjusts the speaking voice's **rate**, **pitch**, and **volume** to match — all **100% offline**, no API keys required.
@@ -254,3 +255,4 @@ google-cloud-texttospeech>=2.17.2
 ## 📄 License
 
 This project is provided as-is for educational and research purposes.
+Project link -  https://github.com/aman99dex/Empathy-Engine
